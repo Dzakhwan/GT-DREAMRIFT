@@ -99,9 +99,14 @@ public class EnemyAIController : MonoBehaviour
     private int enemyLayerMask;
     private readonly Collider[] separationResults = new Collider[8];
     private NavMeshPath pathCache;
+    private bool isHeldByEvent;
+    private bool pendingForcedChase;
+    private float forcedChaseUntil = float.NegativeInfinity;
 
     public EnemyState CurrentState => currentState;
     public Transform PlayerTarget => playerTarget;
+    public bool IsHeldByEvent => isHeldByEvent;
+    private bool IsForcedChaseActive => Time.time < forcedChaseUntil;
 
     private void Awake()
     {
@@ -233,10 +238,15 @@ public class EnemyAIController : MonoBehaviour
         agent.enabled = true;
         agent.isStopped = false;
 
-        if (IsPlayerInDetectionRange())
+        if (pendingForcedChase)
+        {
+            pendingForcedChase = false;
+            TransitionTo(EnemyState.Chase);
+        }
+        else if (IsPlayerInDetectionRange())
             TransitionTo(EnemyState.Chase);
         else
-            TransitionTo(idleUntilDetected ? EnemyState.Idle : EnemyState.Patrol);
+            TransitionTo(idleUntilDetected || isHeldByEvent ? EnemyState.Idle : EnemyState.Patrol);
     }
 
     // ===================== IDLE =====================
@@ -421,6 +431,12 @@ public class EnemyAIController : MonoBehaviour
 
         while (true)
         {
+            if (isHeldByEvent)
+            {
+                TransitionTo(EnemyState.Idle);
+                yield break;
+            }
+
             if (playerTarget == null)
             {
                 EnsurePlayerTarget();
@@ -434,7 +450,7 @@ public class EnemyAIController : MonoBehaviour
             float dist = DistanceToPlayer();
             float deAggroRadius = detectionRadius * Mathf.Max(1f, deAggroMultiplier);
 
-            if (dist > deAggroRadius)
+            if (dist > deAggroRadius && !IsForcedChaseActive)
             {
                 TransitionTo(idleUntilDetected ? EnemyState.ReturnHome : EnemyState.Patrol);
                 yield break;
@@ -579,7 +595,7 @@ public class EnemyAIController : MonoBehaviour
         }
 
         float deAggroRadius = detectionRadius * Mathf.Max(1f, deAggroMultiplier);
-        if (playerTarget != null && DistanceToPlayer() <= deAggroRadius)
+        if (playerTarget != null && (IsForcedChaseActive || DistanceToPlayer() <= deAggroRadius))
             TransitionTo(EnemyState.Chase);
         else
             TransitionTo(idleUntilDetected ? EnemyState.ReturnHome : EnemyState.Patrol);
@@ -594,6 +610,44 @@ public class EnemyAIController : MonoBehaviour
 
         TransitionTo(EnemyState.Dead);
         enabled = false;
+    }
+
+    // ===================== LEVEL EVENT HOOKS =====================
+
+    /// <summary>
+    /// Tahan musuh di tempat (untuk cutscene / Level Event). Selama ditahan, musuh tidak mendeteksi player.
+    /// Serangan yang sedang berjalan dibiarkan selesai lebih dulu.
+    /// </summary>
+    public void HoldForEvent(bool hold)
+    {
+        if (currentState == EnemyState.Dead) return;
+
+        isHeldByEvent = hold;
+        if (!hold) return;
+
+        pendingForcedChase = false;
+        forcedChaseUntil = float.NegativeInfinity;
+
+        if (isActiveAndEnabled && currentState != EnemyState.Spawn && currentState != EnemyState.Attack)
+            TransitionTo(EnemyState.Idle);
+    }
+
+    /// <summary>
+    /// Paksa musuh mengejar target. Selama forcedDuration (detik) musuh tidak berhenti mengejar walau target
+    /// di luar radius de-aggro. float.PositiveInfinity = tidak pernah menyerah.
+    /// </summary>
+    public void ForceChase(Transform target, float forcedDuration)
+    {
+        if (currentState == EnemyState.Dead || (health != null && health.IsDead)) return;
+
+        isHeldByEvent = false;
+        if (target != null) playerTarget = target;
+        forcedChaseUntil = Time.time + Mathf.Max(0f, forcedDuration);
+
+        if (currentState == EnemyState.Spawn)
+            pendingForcedChase = true;
+        else if (isActiveAndEnabled && currentState != EnemyState.Attack)
+            TransitionTo(EnemyState.Chase);
     }
 
     // ===================== HELPERS =====================
@@ -642,6 +696,8 @@ public class EnemyAIController : MonoBehaviour
 
     private bool IsPlayerInDetectionRange()
     {
+        if (isHeldByEvent) return false;
+
         if (playerTarget == null)
             EnsurePlayerTarget();
 

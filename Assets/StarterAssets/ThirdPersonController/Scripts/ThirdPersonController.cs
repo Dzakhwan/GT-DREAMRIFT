@@ -37,14 +37,14 @@ namespace StarterAssets
 
         [Space(10)]
         [Tooltip("The height the player can jump")]
-        public float JumpHeight = 1.2f;
+        public float JumpHeight = 1.35f;
 
         [Tooltip("The character uses its own gravity value. The engine default is -9.81f")]
-        public float Gravity = -15.0f;
+        public float Gravity = -24.0f;
 
         [Space(10)]
         [Tooltip("Time required to pass before being able to jump again. Set to 0f to instantly jump again")]
-        public float JumpTimeout = 0.50f;
+        public float JumpTimeout = 0.10f;
 
         [Tooltip("Time required to pass before entering the fall state. Useful for walking down stairs")]
         public float FallTimeout = 0.15f;
@@ -104,6 +104,13 @@ namespace StarterAssets
         public bool _lockRotation = false;
         public bool _useAttackRootMotion = false;
 
+        [Tooltip("True saat karakter sedang melakukan cast Mage Projectile")]
+        public bool _isCastingProjectile = false;
+
+        [Tooltip("Pengali kecepatan gerak saat cast Mage Projectile (Cast Strafe Glide)")]
+        [Range(0f, 1f)]
+        public float _castMoveSpeedMultiplier = 0.35f;
+
         // dash state
         private bool _isDashing = false;
         private float _dashTimer = 0.0f;
@@ -111,6 +118,7 @@ namespace StarterAssets
         private Vector3 _dashDirection = Vector3.forward;
         private int _animIDDash;
         private PlayerFight _playerFight;
+        private PlayerProjectileAttack _playerProjectileAttack;
         private PlayerHealth _playerHealth;
 
         public bool IsDashing => _isDashing;
@@ -130,6 +138,10 @@ namespace StarterAssets
         // timeout deltatime
         private float _jumpTimeoutDelta;
         private float _fallTimeoutDelta;
+        private float _jumpBufferTimer;
+        private float _coyoteTimer;
+        private float _jumpGraceTimer;
+        private static readonly Collider[] _groundOverlapBuffer = new Collider[16];
 
         // animation IDs
         private int _animIDSpeed;
@@ -155,7 +167,9 @@ namespace StarterAssets
             get
             {
 #if ENABLE_INPUT_SYSTEM
-                return _playerInput.currentControlScheme == "KeyboardMouse";
+                if (_playerInput != null && _playerInput.enabled)
+                    return _playerInput.currentControlScheme == "KeyboardMouse";
+                return !Application.isMobilePlatform && Mouse.current != null;
 #else
                 return false;
 #endif
@@ -180,6 +194,7 @@ namespace StarterAssets
             _controller = GetComponent<CharacterController>();
             _input = GetComponent<StarterAssetsInputs>();
             _playerFight = GetComponent<PlayerFight>();
+            _playerProjectileAttack = GetComponent<PlayerProjectileAttack>();
             _playerHealth = GetComponent<PlayerHealth>();
 #if ENABLE_INPUT_SYSTEM
             _playerInput = GetComponent<PlayerInput>();
@@ -190,15 +205,15 @@ namespace StarterAssets
             AssignAnimationIDs();
 
             // reset our timeouts on start
-            _jumpTimeoutDelta = JumpTimeout;
+            _jumpTimeoutDelta = 0.0f;
             _fallTimeoutDelta = FallTimeout;
         }
 
         private void Update()
         {
             HandleDash();
-            JumpAndGravity();
             GroundedCheck();
+            JumpAndGravity();
             Move();
         }
 
@@ -219,11 +234,48 @@ namespace StarterAssets
 
         private void GroundedCheck()
         {
-            // set sphere position, with offset
-            Vector3 spherePosition = new Vector3(transform.position.x, transform.position.y - GroundedOffset,
+            if (_jumpGraceTimer > 0.0f)
+            {
+                _jumpGraceTimer -= Time.deltaTime;
+                if (_verticalVelocity > 0.0f)
+                {
+                    Grounded = false;
+                    if (_hasAnimator)
+                    {
+                        _animator.SetBool(_animIDGrounded, false);
+                    }
+                    return;
+                }
+            }
+
+            float characterScale = Mathf.Max(0.01f, transform.lossyScale.y);
+            float scaledOffset = GroundedOffset * characterScale;
+            float scaledRadius = GroundedRadius * characterScale;
+
+            // set sphere position, with scale-aware offset
+            Vector3 spherePosition = new Vector3(transform.position.x, transform.position.y - scaledOffset,
                 transform.position.z);
-            Grounded = Physics.CheckSphere(spherePosition, GroundedRadius, GroundLayers,
+
+            int mask = GroundLayers.value != 0 ? GroundLayers.value : ~0;
+            int hitCount = Physics.OverlapSphereNonAlloc(spherePosition, scaledRadius, _groundOverlapBuffer, mask,
                 QueryTriggerInteraction.Ignore);
+
+            bool hitGround = false;
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = _groundOverlapBuffer[i];
+                if (col == null) continue;
+                if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
+                hitGround = true;
+                break;
+            }
+
+            if (!hitGround && _controller != null && _controller.isGrounded && _verticalVelocity <= 0.05f)
+            {
+                hitGround = true;
+            }
+
+            Grounded = hitGround;
 
             // update animator if using character
             if (_hasAnimator)
@@ -323,6 +375,11 @@ namespace StarterAssets
                 _playerFight.CancelAttack();
             }
             _isAttacking = false;
+            if (_playerProjectileAttack != null)
+            {
+                _playerProjectileAttack.CancelCast();
+            }
+            _isCastingProjectile = false;
 
             // 3. Picu I-Frames di PlayerHealth agar kebal terhadap serangan musuh
             if (_playerHealth != null)
@@ -365,6 +422,7 @@ namespace StarterAssets
 
             // KUNCI 1: Hentikan akselerasi pergerakan dari input saat sedang menyerang
             if (_isAttacking) targetSpeed = 0.0f;
+            else if (_isCastingProjectile) targetSpeed *= _castMoveSpeedMultiplier;
 
             // a reference to the players current horizontal velocity
             float currentHorizontalSpeed = new Vector3(_controller.velocity.x, 0.0f, _controller.velocity.z).magnitude;
@@ -396,11 +454,15 @@ namespace StarterAssets
             {
                 _targetRotation = Mathf.Atan2(inputDirection.x, inputDirection.z) * Mathf.Rad2Deg +
                                   _mainCamera.transform.eulerAngles.y;
-                float rotation = Mathf.SmoothDampAngle(transform.eulerAngles.y, _targetRotation, ref _rotationVelocity,
-                    RotationSmoothTime);
 
-                // rotate to face input direction relative to camera position
-                transform.rotation = Quaternion.Euler(0.0f, rotation, 0.0f);
+                if (!_isCastingProjectile)
+                {
+                    float rotation = Mathf.SmoothDampAngle(transform.eulerAngles.y, _targetRotation, ref _rotationVelocity,
+                        RotationSmoothTime);
+
+                    // rotate to face input direction relative to camera position
+                    transform.rotation = Quaternion.Euler(0.0f, rotation, 0.0f);
+                }
             }
 
             Vector3 targetDirection = Quaternion.Euler(0.0f, _targetRotation, 0.0f) * Vector3.forward;
@@ -445,15 +507,36 @@ namespace StarterAssets
 
         private void JumpAndGravity()
         {
-            if (_isAttacking || _isDashing)
+            float characterScale = Mathf.Max(0.01f, transform.lossyScale.y);
+            float effectiveJumpHeight = JumpHeight * characterScale;
+            float effectiveGravity = Gravity * characterScale;
+            float effectiveTerminalVelocity = _terminalVelocity * characterScale;
+
+            if (_isAttacking || _isDashing || _isCastingProjectile)
             {
                 _input.jump = false;
+                _jumpBufferTimer = 0.0f;
+            }
+            else
+            {
+                bool jumpPressed = _input.jump;
+                if (jumpPressed)
+                {
+                    _jumpBufferTimer = 0.15f;
+                    _input.jump = false;
+                }
+            }
+
+            if (_jumpBufferTimer > 0.0f)
+            {
+                _jumpBufferTimer -= Time.deltaTime;
             }
 
             if (Grounded)
             {
-                // reset the fall timeout timer
+                // reset the fall timeout & coyote timers
                 _fallTimeoutDelta = FallTimeout;
+                _coyoteTimer = 0.10f;
 
                 // update animator if using character
                 if (_hasAnimator)
@@ -465,32 +548,21 @@ namespace StarterAssets
                 // stop our velocity dropping infinitely when grounded
                 if (_verticalVelocity < 0.0f)
                 {
-                    _verticalVelocity = -2f;
-                }
-
-                // Jump
-                if (_input.jump && _jumpTimeoutDelta <= 0.0f)
-                {
-                    // the square root of H * -2 * G = how much velocity needed to reach desired height
-                    _verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
-
-                    // update animator if using character
-                    if (_hasAnimator)
-                    {
-                        _animator.SetBool(_animIDJump, true);
-                    }
+                    _verticalVelocity = -2f * characterScale;
                 }
 
                 // jump timeout
-                if (_jumpTimeoutDelta >= 0.0f)
+                if (_jumpTimeoutDelta > 0.0f)
                 {
                     _jumpTimeoutDelta -= Time.deltaTime;
                 }
             }
             else
             {
-                // reset the jump timeout timer
-                _jumpTimeoutDelta = JumpTimeout;
+                if (_coyoteTimer > 0.0f)
+                {
+                    _coyoteTimer -= Time.deltaTime;
+                }
 
                 // fall timeout
                 if (_fallTimeoutDelta >= 0.0f)
@@ -505,15 +577,32 @@ namespace StarterAssets
                         _animator.SetBool(_animIDFreeFall, true);
                     }
                 }
+            }
 
-                // if we are not grounded, do not jump
-                _input.jump = false;
+            // Execute Jump (supports Jump Buffer before landing + Coyote Time on ledges)
+            if (_jumpBufferTimer > 0.0f && _coyoteTimer > 0.0f && _jumpTimeoutDelta <= 0.0f)
+            {
+                // the square root of H * -2 * G = how much velocity needed to reach desired height
+                _verticalVelocity = Mathf.Sqrt(effectiveJumpHeight * -2f * effectiveGravity);
+                _jumpBufferTimer = 0.0f;
+                _coyoteTimer = 0.0f;
+                _jumpGraceTimer = 0.12f;
+                _jumpTimeoutDelta = JumpTimeout;
+                Grounded = false;
+
+                // update animator if using character
+                if (_hasAnimator)
+                {
+                    _animator.SetBool(_animIDGrounded, false);
+                    _animator.SetBool(_animIDFreeFall, false);
+                    _animator.SetBool(_animIDJump, true);
+                }
             }
 
             // apply gravity over time if under terminal (multiply by delta time twice to linearly speed up over time)
-            if (_verticalVelocity < _terminalVelocity)
+            if (_verticalVelocity < effectiveTerminalVelocity)
             {
-                _verticalVelocity += Gravity * Time.deltaTime;
+                _verticalVelocity += effectiveGravity * Time.deltaTime;
             }
         }
 

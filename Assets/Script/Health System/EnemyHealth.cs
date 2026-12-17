@@ -61,6 +61,8 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     // State
     private int currentHealth;
     private bool isDead = false;
+    // Guard agar listener onDamaged yang memanggil TakeDamage lagi tidak bikin rekursi tak berujung
+    private bool isProcessingDamage = false;
 
     // Cache untuk hit flash effect
     private Renderer[] renderers;
@@ -122,13 +124,26 @@ public class EnemyHealth : MonoBehaviour, IDamageable
     public void TakeDamage(int damage)
     {
         if (isDead || damage <= 0) return;
+        if (isProcessingDamage)
+        {
+            Debug.LogWarning($"[Enemy] {gameObject.name}: TakeDamage dipanggil ulang dari dalam onDamaged/OnHealthChanged — diabaikan. Cek listener event On Damaged di Inspector.", this);
+            return;
+        }
 
         currentHealth = Mathf.Max(0, currentHealth - damage);
         Debug.Log($"[Enemy] {gameObject.name} terkena {damage} damage. HP tersisa: {currentHealth}/{maxHealth}");
 
         UpdateHealthBar();
-        onDamaged?.Invoke();
-        OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        isProcessingDamage = true;
+        try
+        {
+            onDamaged?.Invoke();
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+        finally
+        {
+            isProcessingDamage = false;
+        }
 
         // Tampilkan health bar lewat pool
         if (usePooledHealthBar && EnemyHealthBarPool.Instance != null)

@@ -10,24 +10,6 @@ namespace GTDreamrift.EditorTools
         {
             CutsceneData data = (CutsceneData)target;
 
-            // Header Banner & Button to Open Visual Editor
-            EditorGUILayout.Space(5);
-            GUIStyle buttonStyle = new GUIStyle(GUI.skin.button)
-            {
-                fontStyle = FontStyle.Bold,
-                fontSize = 12,
-                fixedHeight = 35
-            };
-
-            GUI.backgroundColor = new Color(0.2f, 0.6f, 0.9f);
-            if (GUILayout.Button("🎬 Open in Visual Cutscene Editor", buttonStyle))
-            {
-                CutsceneVisualEditorWindow.OpenWindowWithAsset(data);
-            }
-            GUI.backgroundColor = Color.white;
-
-            EditorGUILayout.Space(5);
-
             // Summary Box
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
             EditorGUILayout.LabelField("Cutscene Quick Summary", EditorStyles.boldLabel);
