@@ -183,7 +183,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAIController
   currentState: 0
-  detectionRadius: 12
+  detectionRadius: 59.2
   attackRange: 4.5
   chaseTickInterval: 0.15
   idleUntilDetected: 1
