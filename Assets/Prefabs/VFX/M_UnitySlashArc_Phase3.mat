@@ -8,20 +8,19 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_UnitySlashArc_Phase3
-  m_Shader: {fileID: 4800000, guid: 0406db5a14f94604a8c57ccfbc9f3b46, type: 3}
+  m_Shader: {fileID: 4800000, guid: 502bb89bec6c3af408bd1ba90959b780, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords:
-  - _SURFACE_TYPE_TRANSPARENT
+  m_ValidKeywords: []
   m_InvalidKeywords:
   - _ADDITIVEBLEND
   - _FLIPBOOKBLENDING_OFF
+  - _SURFACE_TYPE_TRANSPARENT
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 1
-  m_CustomRenderQueue: 3000
-  stringTagMap:
-    RenderType: Transparent
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
   disabledShaderPasses:
   - DepthOnly
   - SHADOWCASTER
@@ -30,7 +29,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: bf49dab4be064cd499bd2daf507036f2, type: 3}
+        m_Texture: {fileID: 2800000, guid: a8d4c2e652688744cbd40936816445ee, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
@@ -61,22 +60,41 @@ Material:
     - _DstBlendAlpha: 1
     - _FlipbookBlending: 0
     - _FlipbookMode: 0
+    - _HeadSoftness: 0.035
+    - _LeadingGlowIntensity: 1.4
+    - _LeadingGlowWidth: 0.16
+    - _ManualProgress: -1
     - _Mode: 0
+    - _OuterRimIntensity: 1.25
     - _QueueOffset: 0
+    - _RevealDuration: 0.38
     - _SoftParticlesEnabled: 0
     - _SoftParticlesFarFadeDistance: 1
     - _SoftParticlesNearFadeDistance: 0
     - _SrcBlend: 5
     - _SrcBlendAlpha: 1
+    - _StartAngleDeg: 155
+    - _StreakContrast: 0.9
     - _Surface: 1
+    - _SweepDirection: 1
+    - _SweepSpanDeg: 275
+    - _TailSoftness: 0.14
+    - _TailStart: 0.24
     - _ZWrite: 0
     m_Colors:
-    - _BaseColor: {r: 1.65, g: 2.15, b: 2.65, a: 1}
+    - _ArcCenter: {r: 0.5, g: 0.5, b: 0, a: 0}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _BaseColorAddSubDiff: {r: 0, g: 0, b: 0, a: 0}
+    - _BlueColor: {r: 0.138, g: 0.414, b: 1.4719999, a: 1}
     - _CameraFadeParams: {r: 0, g: Infinity, b: 0, a: 0}
     - _Color: {r: 1.65, g: 2.15, b: 2.65, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _HeadColor: {r: 2.5874999, g: 1.7824999, b: 2.76, a: 1}
+    - _LeadingGlowColor: {r: 2.875, g: 2.185, b: 2.9899998, a: 1}
+    - _MidColor: {r: 1.518, g: 0.345, b: 2.047, a: 1}
+    - _OuterRimColor: {r: 2.1275, g: 1.6099999, b: 2.7024999, a: 1}
     - _SoftParticleFadeParams: {r: 0, g: 0, b: 0, a: 0}
+    - _TailColor: {r: 0.069, g: 0.80499995, b: 0.96599996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &8427348709176372826
