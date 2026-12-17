@@ -14493,13 +14493,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5122549794530537813, guid: ec3f1a4fcc406874394f195572d79044, type: 3}
-      propertyPath: JumpHeight
-      value: 3
+    - target: {fileID: 4027493183709860062, guid: ec3f1a4fcc406874394f195572d79044, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.00057420286
+      objectReference: {fileID: 0}
+    - target: {fileID: 4027493183709860062, guid: ec3f1a4fcc406874394f195572d79044, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.011205122
       objectReference: {fileID: 0}
     - target: {fileID: 5122549794530537813, guid: ec3f1a4fcc406874394f195572d79044, type: 3}
       propertyPath: SprintSpeed
       value: 20
+      objectReference: {fileID: 0}
+    - target: {fileID: 5369361438556555958, guid: ec3f1a4fcc406874394f195572d79044, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.00057420274
+      objectReference: {fileID: 0}
+    - target: {fileID: 5369361438556555958, guid: ec3f1a4fcc406874394f195572d79044, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.011205124
       objectReference: {fileID: 0}
     - target: {fileID: 7637036474981932843, guid: ec3f1a4fcc406874394f195572d79044, type: 3}
       propertyPath: m_Name

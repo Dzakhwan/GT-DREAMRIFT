@@ -37,14 +37,14 @@ namespace StarterAssets
 
         [Space(10)]
         [Tooltip("The height the player can jump")]
-        public float JumpHeight = 1.2f;
+        public float JumpHeight = 1.35f;
 
         [Tooltip("The character uses its own gravity value. The engine default is -9.81f")]
-        public float Gravity = -15.0f;
+        public float Gravity = -24.0f;
 
         [Space(10)]
         [Tooltip("Time required to pass before being able to jump again. Set to 0f to instantly jump again")]
-        public float JumpTimeout = 0.50f;
+        public float JumpTimeout = 0.10f;
 
         [Tooltip("Time required to pass before entering the fall state. Useful for walking down stairs")]
         public float FallTimeout = 0.15f;
@@ -138,6 +138,10 @@ namespace StarterAssets
         // timeout deltatime
         private float _jumpTimeoutDelta;
         private float _fallTimeoutDelta;
+        private float _jumpBufferTimer;
+        private float _coyoteTimer;
+        private float _jumpGraceTimer;
+        private static readonly Collider[] _groundOverlapBuffer = new Collider[16];
 
         // animation IDs
         private int _animIDSpeed;
@@ -199,15 +203,15 @@ namespace StarterAssets
             AssignAnimationIDs();
 
             // reset our timeouts on start
-            _jumpTimeoutDelta = JumpTimeout;
+            _jumpTimeoutDelta = 0.0f;
             _fallTimeoutDelta = FallTimeout;
         }
 
         private void Update()
         {
             HandleDash();
-            JumpAndGravity();
             GroundedCheck();
+            JumpAndGravity();
             Move();
         }
 
@@ -228,11 +232,48 @@ namespace StarterAssets
 
         private void GroundedCheck()
         {
-            // set sphere position, with offset
-            Vector3 spherePosition = new Vector3(transform.position.x, transform.position.y - GroundedOffset,
+            if (_jumpGraceTimer > 0.0f)
+            {
+                _jumpGraceTimer -= Time.deltaTime;
+                if (_verticalVelocity > 0.0f)
+                {
+                    Grounded = false;
+                    if (_hasAnimator)
+                    {
+                        _animator.SetBool(_animIDGrounded, false);
+                    }
+                    return;
+                }
+            }
+
+            float characterScale = Mathf.Max(0.01f, transform.lossyScale.y);
+            float scaledOffset = GroundedOffset * characterScale;
+            float scaledRadius = GroundedRadius * characterScale;
+
+            // set sphere position, with scale-aware offset
+            Vector3 spherePosition = new Vector3(transform.position.x, transform.position.y - scaledOffset,
                 transform.position.z);
-            Grounded = Physics.CheckSphere(spherePosition, GroundedRadius, GroundLayers,
+
+            int mask = GroundLayers.value != 0 ? GroundLayers.value : ~0;
+            int hitCount = Physics.OverlapSphereNonAlloc(spherePosition, scaledRadius, _groundOverlapBuffer, mask,
                 QueryTriggerInteraction.Ignore);
+
+            bool hitGround = false;
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = _groundOverlapBuffer[i];
+                if (col == null) continue;
+                if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
+                hitGround = true;
+                break;
+            }
+
+            if (!hitGround && _controller != null && _controller.isGrounded && _verticalVelocity <= 0.05f)
+            {
+                hitGround = true;
+            }
+
+            Grounded = hitGround;
 
             // update animator if using character
             if (_hasAnimator)
@@ -464,15 +505,42 @@ namespace StarterAssets
 
         private void JumpAndGravity()
         {
+            float characterScale = Mathf.Max(0.01f, transform.lossyScale.y);
+            float effectiveJumpHeight = JumpHeight * characterScale;
+            float effectiveGravity = Gravity * characterScale;
+            float effectiveTerminalVelocity = _terminalVelocity * characterScale;
+
             if (_isAttacking || _isDashing || _isCastingProjectile)
             {
                 _input.jump = false;
+                _jumpBufferTimer = 0.0f;
+            }
+            else
+            {
+                bool jumpPressed = _input.jump;
+#if ENABLE_INPUT_SYSTEM
+                if (!jumpPressed && !Application.isMobilePlatform && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+                {
+                    jumpPressed = true;
+                }
+#endif
+                if (jumpPressed)
+                {
+                    _jumpBufferTimer = 0.15f;
+                    _input.jump = false;
+                }
+            }
+
+            if (_jumpBufferTimer > 0.0f)
+            {
+                _jumpBufferTimer -= Time.deltaTime;
             }
 
             if (Grounded)
             {
-                // reset the fall timeout timer
+                // reset the fall timeout & coyote timers
                 _fallTimeoutDelta = FallTimeout;
+                _coyoteTimer = 0.10f;
 
                 // update animator if using character
                 if (_hasAnimator)
@@ -484,32 +552,21 @@ namespace StarterAssets
                 // stop our velocity dropping infinitely when grounded
                 if (_verticalVelocity < 0.0f)
                 {
-                    _verticalVelocity = -2f;
-                }
-
-                // Jump
-                if (_input.jump && _jumpTimeoutDelta <= 0.0f)
-                {
-                    // the square root of H * -2 * G = how much velocity needed to reach desired height
-                    _verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
-
-                    // update animator if using character
-                    if (_hasAnimator)
-                    {
-                        _animator.SetBool(_animIDJump, true);
-                    }
+                    _verticalVelocity = -2f * characterScale;
                 }
 
                 // jump timeout
-                if (_jumpTimeoutDelta >= 0.0f)
+                if (_jumpTimeoutDelta > 0.0f)
                 {
                     _jumpTimeoutDelta -= Time.deltaTime;
                 }
             }
             else
             {
-                // reset the jump timeout timer
-                _jumpTimeoutDelta = JumpTimeout;
+                if (_coyoteTimer > 0.0f)
+                {
+                    _coyoteTimer -= Time.deltaTime;
+                }
 
                 // fall timeout
                 if (_fallTimeoutDelta >= 0.0f)
@@ -524,15 +581,32 @@ namespace StarterAssets
                         _animator.SetBool(_animIDFreeFall, true);
                     }
                 }
+            }
 
-                // if we are not grounded, do not jump
-                _input.jump = false;
+            // Execute Jump (supports Jump Buffer before landing + Coyote Time on ledges)
+            if (_jumpBufferTimer > 0.0f && _coyoteTimer > 0.0f && _jumpTimeoutDelta <= 0.0f)
+            {
+                // the square root of H * -2 * G = how much velocity needed to reach desired height
+                _verticalVelocity = Mathf.Sqrt(effectiveJumpHeight * -2f * effectiveGravity);
+                _jumpBufferTimer = 0.0f;
+                _coyoteTimer = 0.0f;
+                _jumpGraceTimer = 0.12f;
+                _jumpTimeoutDelta = JumpTimeout;
+                Grounded = false;
+
+                // update animator if using character
+                if (_hasAnimator)
+                {
+                    _animator.SetBool(_animIDGrounded, false);
+                    _animator.SetBool(_animIDFreeFall, false);
+                    _animator.SetBool(_animIDJump, true);
+                }
             }
 
             // apply gravity over time if under terminal (multiply by delta time twice to linearly speed up over time)
-            if (_verticalVelocity < _terminalVelocity)
+            if (_verticalVelocity < effectiveTerminalVelocity)
             {
-                _verticalVelocity += Gravity * Time.deltaTime;
+                _verticalVelocity += effectiveGravity * Time.deltaTime;
             }
         }
 

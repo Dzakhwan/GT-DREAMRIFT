@@ -10,10 +10,10 @@ public class PlayerMageProjectile : MonoBehaviour
 {
     [Header("Flight Settings")]
     [Tooltip("Kecepatan terbang proyektil (meter/detik)")]
-    [SerializeField] private float projectileSpeed = 18f;
+    [SerializeField] private float projectileSpeed = 40f;
 
     [Tooltip("Jarak tempuh maksimum proyektil sebelum lenyap (meter)")]
-    [SerializeField] private float maxRange = 18f;
+    [SerializeField] private float maxRange = 28f;
 
     [Tooltip("Radius SphereCast untuk deteksi benturan anti-tembus")]
     [SerializeField] private float collisionRadius = 0.32f;
@@ -309,6 +309,12 @@ public class PlayerMageProjectile : MonoBehaviour
             : Quaternion.identity;
 
         GameObject impact = Instantiate(impactVFXPrefab, position, rot);
+        if (owner != null)
+        {
+            float ownerScale = Mathf.Max(0.01f, owner.transform.lossyScale.y);
+            if (!Mathf.Approximately(ownerScale, 1f))
+                impact.transform.localScale *= ownerScale;
+        }
         ApplyWeaponTierTint(impact);
         Destroy(impact, 1.5f);
     }

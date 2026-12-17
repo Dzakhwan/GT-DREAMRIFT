@@ -25,10 +25,10 @@ public class PlayerProjectileAttack : MonoBehaviour
     [SerializeField] private int baseProjectileDamage = 22;
 
     [Tooltip("Kecepatan luncur proyektil (m/s)")]
-    [SerializeField] private float projectileSpeed = 18f;
+    [SerializeField] private float projectileSpeed = 40f;
 
     [Tooltip("Jarak jangkauan maksimum proyektil (meter)")]
-    [SerializeField] private float projectileMaxRange = 18f;
+    [SerializeField] private float projectileMaxRange = 28f;
 
     [Header("Smart Auto-Aim")]
     [Tooltip("Jarak pencarian target musuh otomatis di depan karakter (meter)")]
@@ -57,10 +57,10 @@ public class PlayerProjectileAttack : MonoBehaviour
     [SerializeField] private float recoilDuration = 0.12f;
 
     [Tooltip("Waktu fallback peluncuran proyektil jika Animation Event belum terpanggil (detik)")]
-    [SerializeField] private float autoFireDelay = 0.22f;
+    [SerializeField] private float autoFireDelay = 0.14f;
 
     [Tooltip("Durasi maksimum state casting sebelum direset otomatis (detik)")]
-    [SerializeField] private float castFailsafeDuration = 0.62f;
+    [SerializeField] private float castFailsafeDuration = 0.48f;
 
     [Header("VFX & Projectile Prefabs")]
     [Tooltip("Prefab proyektil utama (MageProjectile_VFX)")]
@@ -433,6 +433,9 @@ public class PlayerProjectileAttack : MonoBehaviour
             : transform.rotation;
 
         GameObject muzzle = Instantiate(castMuzzleVFXPrefab, spawnPos, rot);
+        float playerScale = Mathf.Max(0.01f, transform.lossyScale.y);
+        if (!Mathf.Approximately(playerScale, 1f))
+            muzzle.transform.localScale *= playerScale;
         PlayerMageProjectile.ApplyWeaponTierTint(muzzle);
         Destroy(muzzle, 0.85f);
     }
@@ -478,6 +481,9 @@ public class PlayerProjectileAttack : MonoBehaviour
         if (projectilePrefab != null)
         {
             GameObject projObj = Instantiate(projectilePrefab, spawnPos, Quaternion.LookRotation(fireDir, Vector3.up));
+            float playerScale = Mathf.Max(0.01f, transform.lossyScale.y);
+            if (!Mathf.Approximately(playerScale, 1f))
+                projObj.transform.localScale *= playerScale;
             PlayerMageProjectile.ApplyWeaponTierTint(projObj);
 
             PlayerMageProjectile proj = projObj.GetComponent<PlayerMageProjectile>();

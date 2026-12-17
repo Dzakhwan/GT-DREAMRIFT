@@ -72,14 +72,8 @@ public class PlayerFight : MonoBehaviour
     [Tooltip("Aktifkan efek busur sabetan pedang saat Animation Event TriggerAttackVFX dipanggil")]
     [SerializeField] private bool enableSlashArcVFX = true;
 
-    [Tooltip("Ketinggian spawn busur tebasan dari titik kaki Player (meter)")]
-    [SerializeField] private float slashHeightOffset = 0.95f;
-
-    [Tooltip("Jarak maju pusat busur tebasan di depan Player untuk Combo 1 & 2 (meter)")]
-    [SerializeField] private float slashForwardOffsetPhase12 = 0.72f;
-
-    [Tooltip("Jarak maju pusat busur tebasan di depan Player untuk Combo 3 Finisher (meter)")]
-    [SerializeField] private float slashForwardOffsetPhase3 = 0.88f;
+    [Tooltip("Titik acuan spawn VFX slash di karakter (opsional; jika kosong memakai transform Player)")]
+    [SerializeField] private Transform slashVfxSpawnPoint;
 
     [Header("Knockback Settings")]
     [Tooltip("Jarak dorongan knockback per combo step (meter)")]
@@ -172,43 +166,7 @@ public class PlayerFight : MonoBehaviour
         // Daftarkan tombol attack untuk mobile
         if (attackButton != null)
             attackButton.onClick.AddListener(OnAttackButtonPressed);
-
-#if UNITY_EDITOR
-        EnsureVFXReferences();
-#endif
     }
-
-#if UNITY_EDITOR
-    private void OnValidate()
-    {
-        EnsureVFXReferences();
-    }
-
-    private void Reset()
-    {
-        EnsureVFXReferences();
-    }
-
-    private void EnsureVFXReferences()
-    {
-        if (hitImpactVFXPrefab == null)
-            hitImpactVFXPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/BloodHit_VFX.prefab");
-        if (hitSlashSliceVFXPrefab == null)
-            hitSlashSliceVFXPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/BloodSlashSlice_VFX.prefab");
-        if (slashArcVFXPrefab == null)
-            slashArcVFXPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/SlashVFX_Phase1.prefab");
-
-        if (comboSlashVFXPrefabs == null || comboSlashVFXPrefabs.Length < 3)
-            comboSlashVFXPrefabs = new GameObject[3];
-
-        if (comboSlashVFXPrefabs[0] == null)
-            comboSlashVFXPrefabs[0] = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/SlashVFX_Phase1.prefab");
-        if (comboSlashVFXPrefabs[1] == null)
-            comboSlashVFXPrefabs[1] = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/SlashVFX_Phase2.prefab");
-        if (comboSlashVFXPrefabs[2] == null)
-            comboSlashVFXPrefabs[2] = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX/SlashVFX_Phase3.prefab");
-    }
-#endif
 
     private void EnsureStaffEquipped()
     {
@@ -488,6 +446,8 @@ public class PlayerFight : MonoBehaviour
         // Keep earlier combo-step events valid while a buffered combo starts its next animation.
         if (index == 1)
             System.Array.Clear(hasSpawnedVFXForCombo, 0, hasSpawnedVFXForCombo.Length);
+        else if (index >= 1 && index <= hasSpawnedVFXForCombo.Length)
+            hasSpawnedVFXForCombo[index - 1] = false;
 
         hasDealtDamageThisAttack = false;
         if (autoDamageCoroutine != null) StopCoroutine(autoDamageCoroutine);
@@ -519,7 +479,7 @@ public class PlayerFight : MonoBehaviour
 
     private void ExecuteSlashVFX(int comboStep)
     {
-        // 1. Tentukan prefab yang sesuai dengan fase combo serangan
+        // Tentukan prefab Unity Particle System sesuai fase combo dari Inspector
         GameObject vfxToSpawn = null;
         int phaseIndex = comboStep - 1;
         if (comboSlashVFXPrefabs != null && phaseIndex >= 0 && phaseIndex < comboSlashVFXPrefabs.Length)
@@ -527,7 +487,6 @@ public class PlayerFight : MonoBehaviour
             vfxToSpawn = comboSlashVFXPrefabs[phaseIndex];
         }
 
-        // Fallback jika prefab fase belum di-assign
         if (vfxToSpawn == null)
         {
             vfxToSpawn = slashArcVFXPrefab;
@@ -535,69 +494,8 @@ public class PlayerFight : MonoBehaviour
 
         if (vfxToSpawn == null) return;
 
-        // 2. Orientasi murni horizontal sejajar permukaan tanah (XZ plane, Euler X = 90)
-        // agar tidak diagonal dan selalu terlihat jelas 360 derajat termasuk saat Player menghadap kamera
-        Vector3 flatForward = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
-        if (flatForward.sqrMagnitude < 0.0001f)
-            flatForward = transform.forward;
-        flatForward.Normalize();
-
-        Quaternion flatYawRot = Quaternion.LookRotation(flatForward, Vector3.up);
-        Vector3 spawnPos;
-        Quaternion rot = flatYawRot * Quaternion.Euler(90f, 0f, 0f);
-        float destroyDelay;
-
-        switch (comboStep)
-        {
-            case 1:
-                // Fase 1: Sapuan horizontal kanan ke kiri
-                spawnPos = transform.position + flatForward * slashForwardOffsetPhase12 + Vector3.up * slashHeightOffset;
-                destroyDelay = 0.55f;
-                break;
-            case 2:
-                // Fase 2: Sapuan horizontal balik kiri ke kanan
-                spawnPos = transform.position + flatForward * slashForwardOffsetPhase12 + Vector3.up * slashHeightOffset;
-                destroyDelay = 0.55f;
-                break;
-            case 3:
-            default:
-                // Fase 3: Tebasan pamungkas horizontal lebar ke depan
-                spawnPos = transform.position + flatForward * slashForwardOffsetPhase3 + Vector3.up * slashHeightOffset;
-                destroyDelay = 0.75f;
-                break;
-        }
-
-        GameObject arc = Instantiate(vfxToSpawn, spawnPos, rot);
-        ApplyUpgradeTierToVfx(arc);
-        Destroy(arc, destroyDelay);
-    }
-
-    // ===================== WEAPON UPGRADE (VFX TIER) =====================
-    /// <summary>
-    /// Menerapkan tier upgrade senjata pada instance VFX:
-    /// warna partikel di-tint sesuai level upgrade + scale diperbesar.
-    /// Hanya mengubah instance runtime — prefab & material di Asset tetap aman.
-    /// </summary>
-    private void ApplyUpgradeTierToVfx(GameObject vfxInstance)
-    {
-        if (vfxInstance == null) return;
-
-        Color tierColor = WeaponUpgradeData.GetVfxColor();
-        float tierScale = WeaponUpgradeData.GetVfxScale();
-
-        if (tierColor != Color.white || tierScale != 1f)
-        {
-            // Tint semua ParticleSystem di instance (startColor di-multiply dengan warna tier)
-            ParticleSystem[] systems = vfxInstance.GetComponentsInChildren<ParticleSystem>(true);
-            foreach (ParticleSystem ps in systems)
-            {
-                var main = ps.main;
-                Color baseColor = main.startColor.Evaluate(0.5f);
-                main.startColor = baseColor * tierColor;
-            }
-
-            vfxInstance.transform.localScale *= tierScale;
-        }
+        Transform anchor = slashVfxSpawnPoint != null ? slashVfxSpawnPoint : transform;
+        Instantiate(vfxToSpawn, anchor);
     }
 
     // ===================== ANIMATION EVENTS =====================
@@ -712,16 +610,18 @@ public class PlayerFight : MonoBehaviour
         if (showDebugLogs)
             Debug.Log($"[PlayerFight] DealDamage dipanggil. Combo step {attackIndex}, damage: {finalDamage}");
 
+        float playerScale = Mathf.Max(0.01f, transform.lossyScale.y);
+
         Vector3 origin = (attackOrigin != null && attackOrigin != transform)
             ? attackOrigin.position
-            : transform.position + transform.forward * 1.2f + Vector3.up * 0.6f;
+            : transform.position + transform.forward * (1.2f * playerScale) + Vector3.up * (0.6f * playerScale);
 
-        // Hitung jangkauan efektif dengan bonus combo step jika ada
-        float effectiveRange = attackRange;
+        // Hitung jangkauan efektif dengan bonus combo step & skala karakter
+        float effectiveRange = attackRange * playerScale;
         if (comboRangeMultipliers != null && comboRangeMultipliers.Length > 0)
         {
             int rIdx = Mathf.Clamp(attackIndex - 1, 0, comboRangeMultipliers.Length - 1);
-            effectiveRange = attackRange * comboRangeMultipliers[rIdx];
+            effectiveRange = attackRange * comboRangeMultipliers[rIdx] * playerScale;
         }
 
         // Cari semua collider musuh dalam jangkauan hitbox
@@ -779,9 +679,7 @@ public class PlayerFight : MonoBehaviour
 
                 if (impactPrefabToSpawn != null)
                 {
-                    GameObject impact = Instantiate(impactPrefabToSpawn, contactPoint, Quaternion.LookRotation(hitNormal));
-                    ApplyUpgradeTierToVfx(impact);
-                    Destroy(impact, 1.2f);
+                    Instantiate(impactPrefabToSpawn, contactPoint, Quaternion.LookRotation(hitNormal));
                 }
 
                 // 2. Damage Hit Slash Slice Cut VFX
@@ -791,11 +689,7 @@ public class PlayerFight : MonoBehaviour
 
                 if (slicePrefabToSpawn != null)
                 {
-                    float sliceAngle = (attackIndex == 2) ? 180f : 0f;
-                    Quaternion sliceRot = Quaternion.LookRotation(transform.forward) * Quaternion.Euler(0f, 0f, sliceAngle);
-                    GameObject slice = Instantiate(slicePrefabToSpawn, contactPoint, sliceRot);
-                    ApplyUpgradeTierToVfx(slice);
-                    Destroy(slice, 1.2f);
+                    Instantiate(slicePrefabToSpawn, contactPoint, Quaternion.LookRotation(transform.forward));
                 }
 
                 // 3. Knockback Physics pada musuh
