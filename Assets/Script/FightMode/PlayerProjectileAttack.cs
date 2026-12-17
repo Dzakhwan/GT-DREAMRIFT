@@ -128,11 +128,6 @@ public class PlayerProjectileAttack : MonoBehaviour
 
     private void Start()
     {
-        if (projectileSkillButton != null)
-        {
-            projectileSkillButton.onClick.AddListener(OnSkillButtonClicked);
-        }
-
 #if UNITY_EDITOR
         EnsurePrefabReferences();
 #endif
@@ -206,14 +201,6 @@ public class PlayerProjectileAttack : MonoBehaviour
             castRequested = true;
             input.mageFire = false;
         }
-
-#if ENABLE_INPUT_SYSTEM
-        if (!castRequested && enableKeyboardShortcutE && !Application.isMobilePlatform &&
-            Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
-        {
-            castRequested = true;
-        }
-#endif
 
         if (castRequested)
         {

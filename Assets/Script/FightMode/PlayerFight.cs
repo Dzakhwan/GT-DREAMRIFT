@@ -311,23 +311,11 @@ public class PlayerFight : MonoBehaviour
     {
         bool attackPressed = false;
 
-        // Input dari StarterAssets (Mobile UI Fire Button / Joystick)
+        // Input dari Input System Action ("Fire" -> Mouse LMB / OnScreenButton Gamepad buttonWest)
         if (input != null && input.fire)
         {
-            if (IsPointerOverUI())
-            {
-                input.fire = false;
-                return;
-            }
             attackPressed = true;
             input.fire = false;
-        }
-
-        // Klik Kiri Mouse (LMB) HANYA aktif pada PC / Windows / WebGL (bukan Mobile / Android)
-        if (!attackPressed && !Application.isMobilePlatform && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-        {
-            if (IsPointerOverUI()) return;
-            attackPressed = true;
         }
 
         if (!attackPressed) return;

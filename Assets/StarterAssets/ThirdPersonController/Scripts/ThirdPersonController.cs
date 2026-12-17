@@ -167,7 +167,9 @@ namespace StarterAssets
             get
             {
 #if ENABLE_INPUT_SYSTEM
-                return _playerInput.currentControlScheme == "KeyboardMouse";
+                if (_playerInput != null && _playerInput.enabled)
+                    return _playerInput.currentControlScheme == "KeyboardMouse";
+                return !Application.isMobilePlatform && Mouse.current != null;
 #else
                 return false;
 #endif
@@ -518,12 +520,6 @@ namespace StarterAssets
             else
             {
                 bool jumpPressed = _input.jump;
-#if ENABLE_INPUT_SYSTEM
-                if (!jumpPressed && !Application.isMobilePlatform && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
-                {
-                    jumpPressed = true;
-                }
-#endif
                 if (jumpPressed)
                 {
                     _jumpBufferTimer = 0.15f;
