@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c509dbaa7b6f416409e3195321a2187e, type: 3}
+  m_Name: Terrain layer pallete
+  m_EditorClassIdentifier: Unity.TerrainTools.Editor::UnityEngine.TerrainTools.TerrainPalette
+  PaletteLayers:
+  - {fileID: 8574412962073106934, guid: 9a1575aaed0927c46b75371c6ed438ab, type: 2}
+  - {fileID: 8574412962073106934, guid: 80fab4ab1d161c04d98faeded5f1e313, type: 2}
+  - {fileID: 8574412962073106934, guid: 8df13aa7b3820224fb77a86e8fe64520, type: 2}
+  - {fileID: 8574412962073106934, guid: 2c9fbd4269b5c0e4facb7cd5e7d550f6, type: 2}
+  - {fileID: 8574412962073106934, guid: 3ce3b655d7583e64e9a693f392b24274, type: 2}
