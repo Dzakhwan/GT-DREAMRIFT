@@ -245,7 +245,8 @@ public class PlayerInteraction : MonoBehaviour
         if (currentTarget != null)
         {
             // Tampilkan tombol dan update labelnya
-            interactButtonPanel?.SetActive(true);
+            if (interactButtonPanel != null)
+                interactButtonPanel.SetActive(true);
 
             if (interactLabelText != null)
                 interactLabelText.text = currentTarget.InteractLabel;
@@ -256,7 +257,8 @@ public class PlayerInteraction : MonoBehaviour
         else
         {
             // Sembunyikan tombol jika tidak ada target
-            interactButtonPanel?.SetActive(false);
+            if (interactButtonPanel != null)
+                interactButtonPanel.SetActive(false);
         }
     }
 

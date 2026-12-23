@@ -321,7 +321,9 @@ namespace Dreamrift.LevelEvents
 
             if (returnAfterHold)
             {
-                session.Release(shot, returnBlend, context.Sequence);
+                // Kembali penuh ke kamera gameplay: lepaskan semua shot fokus sebelumnya di session ini
+                // agar kamera tidak tersangkut di shot sebelumnya (mis. EV2_Penghadang step 4 -> step 6).
+                session.ReleaseAll(returnBlend, context.Sequence);
                 if (waitForBlend)
                     yield return LevelEventCameraSession.WaitForBlend(brain, returnBlendDuration);
             }

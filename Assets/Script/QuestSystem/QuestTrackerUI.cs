@@ -37,6 +37,47 @@ namespace Dreamrift.QuestSystem
         [Tooltip("Event yang dipanggil saat misi selesai di UI")]
         [SerializeField] private UnityEvent onQuestCompletedUI;
 
+        private bool hasTutorialOverride;
+        private string tutorialOverrideTitle;
+        private string tutorialOverrideDesc;
+
+        /// <summary>
+        /// Menampilkan objektif tutorial dinamis di Quest Tracker (menggantikan teks default "New Text").
+        /// </summary>
+        public void SetTutorialObjective(string title, string description)
+        {
+            hasTutorialOverride = true;
+            tutorialOverrideTitle = title ?? string.Empty;
+            tutorialOverrideDesc = description ?? string.Empty;
+
+            if (trackerPanel != null && !trackerPanel.activeSelf)
+                trackerPanel.SetActive(true);
+
+            if (questTitleText != null)
+                questTitleText.text = tutorialOverrideTitle;
+
+            if (questDescriptionText != null)
+                questDescriptionText.text = tutorialOverrideDesc;
+
+            onQuestTracked?.Invoke();
+        }
+
+        /// <summary>
+        /// Menghapus override objektif tutorial dan mengembalikan tampilan ke QuestManager.
+        /// </summary>
+        public void ClearTutorialObjective()
+        {
+            hasTutorialOverride = false;
+            if (QuestManager.Instance != null && QuestManager.Instance.CurrentActiveQuest != null)
+            {
+                DisplayQuest(QuestManager.Instance.CurrentActiveQuest);
+            }
+            else
+            {
+                ClearQuestDisplay();
+            }
+        }
+
         private void Start()
         {
             // Subscribe ke event QuestManager
@@ -127,6 +168,8 @@ namespace Dreamrift.QuestSystem
         /// </summary>
         public void ClearQuestDisplay()
         {
+            if (hasTutorialOverride) return;
+
             if (hideWhenNoActiveQuest)
             {
                 if (trackerPanel != null)

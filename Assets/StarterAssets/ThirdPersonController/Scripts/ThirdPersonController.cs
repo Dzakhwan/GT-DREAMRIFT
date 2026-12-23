@@ -123,6 +123,35 @@ namespace StarterAssets
 
         public bool IsDashing => _isDashing;
 
+        /// <summary>
+        /// Menghentikan Dash dan mereset kecepatan gerak secara instan.
+        /// Penting dipanggil saat cutscene (mis. BridgeCutscene) dimulai agar karakter tidak
+        /// terus meluncur/jatuh ke jurang karena Dash atau sisa kecepatan gerak.
+        /// </summary>
+        public void CancelDashAndStopMotion()
+        {
+            _isDashing = false;
+            _dashTimer = 0.0f;
+            _speed = 0.0f;
+            _animationBlend = 0.0f;
+
+            if (_input != null)
+            {
+                _input.move = Vector2.zero;
+                _input.look = Vector2.zero;
+                _input.dash = false;
+                _input.sprint = false;
+                _input.jump = false;
+            }
+
+            if (_hasAnimator && _animator != null)
+            {
+                _animator.SetFloat(_animIDSpeed, 0.0f);
+                _animator.SetFloat(_animIDMotionSpeed, 0.0f);
+                _animator.ResetTrigger(_animIDDash);
+            }
+        }
+
         // cinemachine
         private float _cinemachineTargetYaw;
         private float _cinemachineTargetPitch;

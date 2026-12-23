@@ -19,6 +19,7 @@ namespace Dreamrift.LevelEvents
         private readonly List<(Behaviour behaviour, bool wasEnabled)> disabledCombat = new List<(Behaviour, bool)>();
         private StarterAssetsInputs inputs;
         private PlayerInput playerInput;
+        private ThirdPersonController thirdPersonController;
         private bool inputWasActive;
 
         public bool IsMovementLocked => movementOwners.Count > 0;
@@ -60,8 +61,10 @@ namespace Dreamrift.LevelEvents
         {
             inputs = GetComponentInChildren<StarterAssetsInputs>();
             playerInput = GetComponentInChildren<PlayerInput>();
+            thirdPersonController = GetComponentInChildren<ThirdPersonController>();
             inputWasActive = playerInput != null && playerInput.isActiveAndEnabled && playerInput.inputIsActive;
             if (inputWasActive) playerInput.DeactivateInput();
+            if (thirdPersonController != null) thirdPersonController.CancelDashAndStopMotion();
             ZeroInputs();
         }
 

@@ -255,6 +255,13 @@ namespace Dreamrift.LevelEvents
         {
             hasFired = false;
             lastActivationTime = float.NegativeInfinity;
+            if (ownColliders != null)
+            {
+                foreach (Collider col in ownColliders)
+                {
+                    if (col != null) col.enabled = true;
+                }
+            }
         }
 
         private bool TryActivate(GameObject instigator, bool manual)
@@ -270,6 +277,15 @@ namespace Dreamrift.LevelEvents
             hasFired = true;
             activationCount++;
             lastActivationTime = Time.time;
+
+            // Cegah trigger berulang di frame pertama untuk mode Once (mis. BridgeCutsceneTrigger).
+            if (triggerMode == LevelEventTriggerMode.Once && ownColliders != null)
+            {
+                foreach (Collider col in ownColliders)
+                {
+                    if (col != null) col.enabled = false;
+                }
+            }
 
             if (logEvents)
                 Debug.Log($"[LevelEventTrigger] '{name}' aktif (#{activationCount}) oleh '{(instigator != null ? instigator.name : "manual")}'.", this);
